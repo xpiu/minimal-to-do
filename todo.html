@@ -695,7 +695,7 @@
             align-items: center;
             margin-right: 4px;
             margin-bottom: 2px;
-            padding: 1px 5px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
@@ -1387,32 +1387,56 @@
         }
 
         .priority {
-            display: inline-block;
-            padding: 1px 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
+            line-height: 1;
             white-space: nowrap;
+        }
+
+        .priority::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
         }
 
         .priority.urgent {
             background: #ff4444;
             color: white;
         }
+        .priority.urgent::before {
+            background: #ffd1d1;
+        }
 
         .priority.high {
             background: #FF8C42;
             color: white;
         }
+        .priority.high::before {
+            background: #ffd4b3;
+        }
 
         .priority.normal {
-            background: #ff8800;
+            background: #44aa44;
             color: white;
+        }
+        .priority.normal::before {
+            background: #9ae69a;
         }
 
         .priority.low {
-            background: #44aa44;
-            color: white;
+            background: #ffeb3b;
+            color: #1a1a1a;
+        }
+        .priority.low::before {
+            background: #f0c419;
         }
 
         .member {
@@ -4261,12 +4285,15 @@
             contentDiv.appendChild(textSpan);
             
             // Add priority badge
-            if (task.priority !== 'normal') {
-                const prioritySpan = document.createElement('span');
-                prioritySpan.className = `priority ${task.priority}`;
-                prioritySpan.textContent = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
-                contentDiv.appendChild(prioritySpan);
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (typeof task.priority === 'string' && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const prioritySpan = document.createElement('span');
+            prioritySpan.className = `priority ${priorityValue}`;
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            prioritySpan.textContent = priorityLabel;
+            contentDiv.appendChild(prioritySpan);
             
             // Add member badges
             ;(task.members || []).forEach(member => {
@@ -5697,10 +5724,12 @@
             const taskText = task.title;
 
             // Priority badge (matching Kanban card logic)
-            let priorityHTML = '';
-            if (task.priority && task.priority !== 'normal') {
-                priorityHTML = `<span class="priority ${task.priority}">${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}</span>`;
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (task.priority && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            const priorityHTML = `<span class="priority ${priorityValue}">${priorityLabel}</span>`;
 
             // Member badges
             let membersHTML = '';
