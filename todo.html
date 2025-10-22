@@ -739,7 +739,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -1940,7 +1940,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -3399,6 +3399,18 @@
         // File System Access API state
         let fileHandle = null;
         let isEditMode = false;
+
+        function formatSectionTitle(name, count) {
+            const safeName = typeof name === 'string' ? name : '';
+            const safeCount = typeof count === 'number' && !Number.isNaN(count) ? count : 0;
+            return `${safeName} (${safeCount})`;
+        }
+
+        function applySectionTitle(element, name, count) {
+            if (!element) return;
+            element.textContent = formatSectionTitle(name, count);
+            element.dataset.sectionTitle = name;
+        }
         
         // ============================================
         // KEYBOARD NAVIGATION SYSTEM
@@ -4884,6 +4896,7 @@
                 const column = document.createElement('div');
                 column.className = `column ${columnName.toLowerCase().replace(' ', '')}`;
                 column.dataset.columnName = columnName;
+                const tasks = sections[columnName] || [];
                 
                 // Add drop zone functionality if in edit mode
                 if (isEditMode) {
@@ -4894,8 +4907,8 @@
                 const header = document.createElement('div');
                 header.className = 'column-header';
                 const headerTitle = document.createElement('span');
-                headerTitle.textContent = columnName;
                 headerTitle.className = 'column-title';
+                applySectionTitle(headerTitle, columnName, tasks.length);
                 header.appendChild(headerTitle);
                 
                 // Enable inline rename on double-click (only in edit mode)
@@ -4974,8 +4987,6 @@
                 column.appendChild(header);
                 
                 // Add tasks with drop zones for within-column reordering
-                const tasks = sections[columnName] || [];
-                
                 if (isEditMode) {
                     // Add invisible drop zone at the top
                     const topDropZone = createDropZone(columnName, 0);
@@ -5247,7 +5258,10 @@
                 const title = document.createElement('span');
                 title.className = 'column-title';
                 const val = commit ? input.value : oldName;
-                title.textContent = val;
+                const sections = window.currentSections || {};
+                const fallbackCount = Array.isArray(sections[oldName]) ? sections[oldName].length : 0;
+                const count = Array.isArray(sections[val]) ? sections[val].length : fallbackCount;
+                applySectionTitle(title, val, count);
                 input.replaceWith(title);
                 // Re-bind dblclick after replacement
                 title.addEventListener('dblclick', (e) => {
@@ -5532,7 +5546,7 @@
                 listHTML += `
                     <div class="list-section">
                         <div class="list-section-header ${sectionClass}">
-                            <span>${sectionName}</span>
+                            <span>${formatSectionTitle(sectionName, tasks.length)}</span>
                         </div>
                 `;
 
