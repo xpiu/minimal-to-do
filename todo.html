@@ -695,7 +695,7 @@
             align-items: center;
             margin-right: 4px;
             margin-bottom: 2px;
-            padding: 1px 5px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
@@ -739,7 +739,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -1387,32 +1387,56 @@
         }
 
         .priority {
-            display: inline-block;
-            padding: 1px 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
+            line-height: 1;
             white-space: nowrap;
+        }
+
+        .priority::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
         }
 
         .priority.urgent {
             background: #ff4444;
             color: white;
         }
+        .priority.urgent::before {
+            background: #ffd1d1;
+        }
 
         .priority.high {
             background: #FF8C42;
             color: white;
         }
+        .priority.high::before {
+            background: #ffd4b3;
+        }
 
         .priority.normal {
-            background: #ff8800;
+            background: #44aa44;
             color: white;
+        }
+        .priority.normal::before {
+            background: #9ae69a;
         }
 
         .priority.low {
-            background: #44aa44;
-            color: white;
+            background: #ffeb3b;
+            color: #1a1a1a;
+        }
+        .priority.low::before {
+            background: #f0c419;
         }
 
         .member {
@@ -1916,7 +1940,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -2145,6 +2169,39 @@
         .task-card.shift-down {
             transform: translateY(4px);
             margin-top: 10px;
+        }
+
+        .list-drop-zone {
+            height: 14px;
+            background: transparent;
+            border: 1px dashed transparent;
+            margin: 2px 0;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .list-drop-zone.drag-over {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        [data-theme="light"] .list-drop-zone.drag-over {
+            background: rgba(0, 0, 0, 0.08);
+            border-color: rgba(0, 0, 0, 0.18);
+        }
+
+        .list-item.dragging {
+            opacity: 0.7;
+            transform: scale(1.01);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+            cursor: grabbing;
+        }
+
+        .list-item.shift-up {
+            transform: translateY(-4px);
+        }
+
+        .list-item.shift-down {
+            transform: translateY(4px);
         }
         /* Copy button styling */
         .copy-btn {
@@ -3375,6 +3432,18 @@
         // File System Access API state
         let fileHandle = null;
         let isEditMode = false;
+
+        function formatSectionTitle(name, count) {
+            const safeName = typeof name === 'string' ? name : '';
+            const safeCount = typeof count === 'number' && !Number.isNaN(count) ? count : 0;
+            return `${safeName} (${safeCount})`;
+        }
+
+        function applySectionTitle(element, name, count) {
+            if (!element) return;
+            element.textContent = formatSectionTitle(name, count);
+            element.dataset.sectionTitle = name;
+        }
         
         // ============================================
         // KEYBOARD NAVIGATION SYSTEM
@@ -4261,12 +4330,15 @@
             contentDiv.appendChild(textSpan);
             
             // Add priority badge
-            if (task.priority !== 'normal') {
-                const prioritySpan = document.createElement('span');
-                prioritySpan.className = `priority ${task.priority}`;
-                prioritySpan.textContent = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
-                contentDiv.appendChild(prioritySpan);
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (typeof task.priority === 'string' && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const prioritySpan = document.createElement('span');
+            prioritySpan.className = `priority ${priorityValue}`;
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            prioritySpan.textContent = priorityLabel;
+            contentDiv.appendChild(prioritySpan);
             
             // Add member badges
             ;(task.members || []).forEach(member => {
@@ -4857,6 +4929,7 @@
                 const column = document.createElement('div');
                 column.className = `column ${columnName.toLowerCase().replace(' ', '')}`;
                 column.dataset.columnName = columnName;
+                const tasks = sections[columnName] || [];
                 
                 // Add drop zone functionality if in edit mode
                 if (isEditMode) {
@@ -4867,8 +4940,8 @@
                 const header = document.createElement('div');
                 header.className = 'column-header';
                 const headerTitle = document.createElement('span');
-                headerTitle.textContent = columnName;
                 headerTitle.className = 'column-title';
+                applySectionTitle(headerTitle, columnName, tasks.length);
                 header.appendChild(headerTitle);
                 
                 // Enable inline rename on double-click (only in edit mode)
@@ -4947,8 +5020,6 @@
                 column.appendChild(header);
                 
                 // Add tasks with drop zones for within-column reordering
-                const tasks = sections[columnName] || [];
-                
                 if (isEditMode) {
                     // Add invisible drop zone at the top
                     const topDropZone = createDropZone(columnName, 0);
@@ -5220,7 +5291,10 @@
                 const title = document.createElement('span');
                 title.className = 'column-title';
                 const val = commit ? input.value : oldName;
-                title.textContent = val;
+                const sections = window.currentSections || {};
+                const fallbackCount = Array.isArray(sections[oldName]) ? sections[oldName].length : 0;
+                const count = Array.isArray(sections[val]) ? sections[val].length : fallbackCount;
+                applySectionTitle(title, val, count);
                 input.replaceWith(title);
                 // Re-bind dblclick after replacement
                 title.addEventListener('dblclick', (e) => {
@@ -5498,23 +5572,32 @@
                 ...sectionNames.filter(name => !commonOrder.includes(name)).sort()
             ];
 
+            const enableListDrag = isEditMode;
+
             orderedSections.forEach(sectionName => {
                 const tasks = window.currentSections[sectionName] || [];
                 const sectionClass = sectionName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+                const sectionAttr = sectionName.replace(/"/g, '&quot;');
 
                 listHTML += `
                     <div class="list-section">
                         <div class="list-section-header ${sectionClass}">
-                            <span>${sectionName}</span>
+                            <span>${formatSectionTitle(sectionName, tasks.length)}</span>
                         </div>
                 `;
+
+                if (enableListDrag) {
+                    listHTML += `<div class="list-drop-zone" data-section="${sectionAttr}" data-position="0"></div>`;
+                }
 
                 if (tasks.length === 0) {
                     listHTML += `<div class="list-section-empty">No tasks in this section</div>`;
                 } else {
                     tasks.forEach((task, index) => {
-                        const taskElement = createListTaskElement(task, index, sectionName);
-                        listHTML += taskElement;
+                        listHTML += createListTaskElement(task, index, sectionName, enableListDrag);
+                        if (enableListDrag) {
+                            listHTML += `<div class="list-drop-zone" data-section="${sectionAttr}" data-position="${index + 1}"></div>`;
+                        }
                     });
                 }
 
@@ -5537,6 +5620,9 @@
             
             // Add functionality for description toggles and subtask checkboxes
             addListItemFunctionality();
+
+            // Initialize drag-and-drop interactions when editing is enabled
+            initializeListDragAndDrop();
         }
 
         // Add click handlers to list items
@@ -5632,9 +5718,9 @@
             const listItems = document.querySelectorAll('.list-item');
             listItems.forEach(listItem => {
                 if (isEditMode) {
-                    listItem.style.cursor = 'pointer';
+                    listItem.style.cursor = 'grab';
                 } else {
-                    listItem.style.cursor = 'default';
+                    listItem.style.cursor = '';
                 }
             });
         }
@@ -5690,17 +5776,20 @@
         }
 
         // Create individual list task element
-        function createListTaskElement(task, index, sectionName) {
+        function createListTaskElement(task, index, sectionName, enableDrag = false) {
             const taskId = `list-task-${sectionName}-${index}`;
+            const draggableAttr = enableDrag ? ' draggable="true"' : '';
             
             // Task title (clean text without priority/keywords/members)
             const taskText = task.title;
 
             // Priority badge (matching Kanban card logic)
-            let priorityHTML = '';
-            if (task.priority && task.priority !== 'normal') {
-                priorityHTML = `<span class="priority ${task.priority}">${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}</span>`;
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (task.priority && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            const priorityHTML = `<span class="priority ${priorityValue}">${priorityLabel}</span>`;
 
             // Member badges
             let membersHTML = '';
@@ -5806,7 +5895,7 @@
             }
 
             return `
-                <div class="list-item" id="${taskId}" data-task-index="${index}" data-section="${sectionName}">
+                <div class="list-item" id="${taskId}" data-task-index="${index}" data-section="${sectionName}"${draggableAttr}>
                     <div class="list-item-content">
                         <div class="list-item-main">
                             <div class="list-item-title-row">
@@ -6370,6 +6459,185 @@
                 
                 console.log(`Moved task from ${sourceColumn} to ${targetColumnName}`);
             }
+        }
+
+        // ============================================
+        // LIST VIEW DRAG AND DROP
+        // ============================================
+
+        let listDraggedElement = null;
+        let listDragSourceSection = null;
+        let listDragSourceIndex = null;
+
+        function initializeListDragAndDrop() {
+            const listItems = document.querySelectorAll('.list-item');
+            listItems.forEach(item => {
+                item.classList.remove('dragging', 'shift-up', 'shift-down');
+                item.removeEventListener('dragstart', handleListDragStart);
+                item.removeEventListener('dragend', handleListDragEnd);
+                if (isEditMode) {
+                    item.setAttribute('draggable', 'true');
+                    item.addEventListener('dragstart', handleListDragStart);
+                    item.addEventListener('dragend', handleListDragEnd);
+                } else {
+                    item.removeAttribute('draggable');
+                }
+            });
+
+            const dropZones = document.querySelectorAll('.list-drop-zone');
+            dropZones.forEach(zone => {
+                zone.classList.remove('drag-over');
+                zone.removeEventListener('dragover', handleListDropZoneDragOver);
+                zone.removeEventListener('dragleave', handleListDropZoneDragLeave);
+                zone.removeEventListener('drop', handleListDrop);
+                if (isEditMode) {
+                    zone.addEventListener('dragover', handleListDropZoneDragOver);
+                    zone.addEventListener('dragleave', handleListDropZoneDragLeave);
+                    zone.addEventListener('drop', handleListDrop);
+                }
+            });
+
+            if (!isEditMode) {
+                clearListDragState();
+            }
+        }
+
+        function handleListDragStart(e) {
+            if (!isEditMode) {
+                e.preventDefault();
+                return;
+            }
+
+            const item = e.currentTarget;
+            listDraggedElement = item;
+            listDragSourceSection = item.dataset.section;
+            listDragSourceIndex = parseInt(item.dataset.taskIndex);
+
+            item.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', '');
+        }
+
+        function handleListDragEnd(e) {
+            e.currentTarget.classList.remove('dragging');
+            clearListShiftAnimationsList();
+            document.querySelectorAll('.list-drop-zone.drag-over').forEach(zone => zone.classList.remove('drag-over'));
+            clearListDragState();
+        }
+
+        function handleListDropZoneDragOver(e) {
+            if (!isEditMode) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+
+            const zone = e.currentTarget;
+            zone.classList.add('drag-over');
+            clearListShiftAnimationsList();
+            addListShiftAnimations(zone.dataset.section, parseInt(zone.dataset.position));
+        }
+
+        function handleListDropZoneDragLeave(e) {
+            const zone = e.currentTarget;
+            if (!zone.contains(e.relatedTarget)) {
+                zone.classList.remove('drag-over');
+                clearListShiftAnimationsList();
+            }
+        }
+
+        async function handleListDrop(e) {
+            if (!isEditMode || !listDraggedElement) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const zone = e.currentTarget;
+            const targetSection = zone.dataset.section;
+            const targetPosition = parseInt(zone.dataset.position);
+
+            if (!window.currentSections[targetSection]) {
+                window.currentSections[targetSection] = [];
+            }
+
+            const sourceSection = listDragSourceSection;
+            const sourceIndex = listDragSourceIndex;
+
+            if (sourceSection == null || sourceIndex == null) {
+                clearListDragState();
+                return;
+            }
+
+            const sourceTasks = window.currentSections[sourceSection] || [];
+
+            if (!sourceTasks[sourceIndex]) {
+                clearListDragState();
+                return;
+            }
+
+            const task = sourceTasks[sourceIndex];
+
+            if (sourceSection === targetSection) {
+                let newPosition = targetPosition;
+                if (sourceIndex < targetPosition) {
+                    newPosition = targetPosition - 1;
+                }
+                newPosition = Math.max(0, Math.min(newPosition, sourceTasks.length - 1));
+
+                sourceTasks.splice(sourceIndex, 1);
+                sourceTasks.splice(newPosition, 0, task);
+            } else {
+                const targetTasks = window.currentSections[targetSection];
+                sourceTasks.splice(sourceIndex, 1);
+                const insertPosition = Math.max(0, Math.min(targetPosition, targetTasks.length));
+                targetTasks.splice(insertPosition, 0, task);
+            }
+
+            if (listDraggedElement) {
+                listDraggedElement.classList.remove('dragging');
+            }
+            document.querySelectorAll('.list-drop-zone.drag-over').forEach(dropZone => dropZone.classList.remove('drag-over'));
+            clearListShiftAnimationsList();
+            clearListDragState();
+
+            renderKanbanBoard(window.currentSections);
+            renderListView();
+            const saveSuccess = await saveTodoDataToFile(window.currentSections);
+            showSaveNotification(saveSuccess ? 'Task moved' : 'Error saving task move', !saveSuccess);
+        }
+
+        function clearListDragState() {
+            listDraggedElement = null;
+            listDragSourceSection = null;
+            listDragSourceIndex = null;
+        }
+
+        function clearListShiftAnimationsList() {
+            document.querySelectorAll('.list-item.shift-up, .list-item.shift-down').forEach(item => {
+                item.classList.remove('shift-up', 'shift-down');
+            });
+        }
+
+        function addListShiftAnimations(sectionName, insertPosition) {
+            if (!listDraggedElement) return;
+
+            const sourceSection = listDragSourceSection;
+            const sourceIndex = listDragSourceIndex;
+
+            const items = Array.from(document.querySelectorAll('.list-item')).filter(item => item !== listDraggedElement && item.dataset.section === sectionName);
+
+            items.forEach(item => {
+                const itemIndex = parseInt(item.dataset.taskIndex);
+
+                if (sectionName === sourceSection) {
+                    if (itemIndex >= insertPosition && itemIndex < sourceIndex) {
+                        item.classList.add('shift-down');
+                    } else if (itemIndex < insertPosition && itemIndex > sourceIndex) {
+                        item.classList.add('shift-up');
+                    }
+                } else {
+                    if (itemIndex >= insertPosition) {
+                        item.classList.add('shift-down');
+                    }
+                }
+            });
         }
 
         // Create task edit overlay
