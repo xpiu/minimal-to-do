@@ -1,20 +1,16 @@
 ## **Doing**
 
-- Create BAS image
-  [created:2025-10-22]
-  - [ ] create requirements
-  - [ ] Staff project
-- perf review - Low
-  [created:2025-10-22]
-- afddfdsf - Urgent
-  [created:2025-10-22]
-- FCNB testing - High
-  [created:2025-10-22]
+- Example task 2 - Urgent #tag-A #tag-B @member-A @member-B
+  [created:2025-01-01] [due:2030-01-01]
+  > Example description paragraph 1
+  > Example description paragraph 2
+  > Example description paragraph 4
+  - [ ] Example subtask 1
+  - [ ] Example subtask 2
+- Example task 1 - Low
 
 ## **To-do**
 
-- test
-  [created:2025-10-22]
 
 ## **Backlog**
 
