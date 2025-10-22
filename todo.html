@@ -695,7 +695,7 @@
             align-items: center;
             margin-right: 4px;
             margin-bottom: 2px;
-            padding: 1px 5px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
@@ -739,7 +739,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -1387,32 +1387,56 @@
         }
 
         .priority {
-            display: inline-block;
-            padding: 1px 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
             border-radius: 8px;
             font-size: 9px;
             font-weight: 500;
+            line-height: 1;
             white-space: nowrap;
+        }
+
+        .priority::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.8);
         }
 
         .priority.urgent {
             background: #ff4444;
             color: white;
         }
+        .priority.urgent::before {
+            background: #ffd1d1;
+        }
 
         .priority.high {
             background: #FF8C42;
             color: white;
         }
+        .priority.high::before {
+            background: #ffd4b3;
+        }
 
         .priority.normal {
-            background: #ff8800;
+            background: #44aa44;
             color: white;
+        }
+        .priority.normal::before {
+            background: #9ae69a;
         }
 
         .priority.low {
-            background: #44aa44;
-            color: white;
+            background: #ffeb3b;
+            color: #1a1a1a;
+        }
+        .priority.low::before {
+            background: #f0c419;
         }
 
         .member {
@@ -1916,7 +1940,7 @@
             position: absolute;
             bottom: 3px;
             right: 3px;
-            font-size: 7px;
+            font-size: 10px;
             color: var(--task-number-color);
             font-weight: 400;
             pointer-events: none;
@@ -3375,6 +3399,18 @@
         // File System Access API state
         let fileHandle = null;
         let isEditMode = false;
+
+        function formatSectionTitle(name, count) {
+            const safeName = typeof name === 'string' ? name : '';
+            const safeCount = typeof count === 'number' && !Number.isNaN(count) ? count : 0;
+            return `${safeName} (${safeCount})`;
+        }
+
+        function applySectionTitle(element, name, count) {
+            if (!element) return;
+            element.textContent = formatSectionTitle(name, count);
+            element.dataset.sectionTitle = name;
+        }
         
         // ============================================
         // KEYBOARD NAVIGATION SYSTEM
@@ -4261,12 +4297,15 @@
             contentDiv.appendChild(textSpan);
             
             // Add priority badge
-            if (task.priority !== 'normal') {
-                const prioritySpan = document.createElement('span');
-                prioritySpan.className = `priority ${task.priority}`;
-                prioritySpan.textContent = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
-                contentDiv.appendChild(prioritySpan);
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (typeof task.priority === 'string' && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const prioritySpan = document.createElement('span');
+            prioritySpan.className = `priority ${priorityValue}`;
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            prioritySpan.textContent = priorityLabel;
+            contentDiv.appendChild(prioritySpan);
             
             // Add member badges
             ;(task.members || []).forEach(member => {
@@ -4857,6 +4896,7 @@
                 const column = document.createElement('div');
                 column.className = `column ${columnName.toLowerCase().replace(' ', '')}`;
                 column.dataset.columnName = columnName;
+                const tasks = sections[columnName] || [];
                 
                 // Add drop zone functionality if in edit mode
                 if (isEditMode) {
@@ -4867,8 +4907,8 @@
                 const header = document.createElement('div');
                 header.className = 'column-header';
                 const headerTitle = document.createElement('span');
-                headerTitle.textContent = columnName;
                 headerTitle.className = 'column-title';
+                applySectionTitle(headerTitle, columnName, tasks.length);
                 header.appendChild(headerTitle);
                 
                 // Enable inline rename on double-click (only in edit mode)
@@ -4947,8 +4987,6 @@
                 column.appendChild(header);
                 
                 // Add tasks with drop zones for within-column reordering
-                const tasks = sections[columnName] || [];
-                
                 if (isEditMode) {
                     // Add invisible drop zone at the top
                     const topDropZone = createDropZone(columnName, 0);
@@ -5220,7 +5258,10 @@
                 const title = document.createElement('span');
                 title.className = 'column-title';
                 const val = commit ? input.value : oldName;
-                title.textContent = val;
+                const sections = window.currentSections || {};
+                const fallbackCount = Array.isArray(sections[oldName]) ? sections[oldName].length : 0;
+                const count = Array.isArray(sections[val]) ? sections[val].length : fallbackCount;
+                applySectionTitle(title, val, count);
                 input.replaceWith(title);
                 // Re-bind dblclick after replacement
                 title.addEventListener('dblclick', (e) => {
@@ -5505,7 +5546,7 @@
                 listHTML += `
                     <div class="list-section">
                         <div class="list-section-header ${sectionClass}">
-                            <span>${sectionName}</span>
+                            <span>${formatSectionTitle(sectionName, tasks.length)}</span>
                         </div>
                 `;
 
@@ -5697,10 +5738,12 @@
             const taskText = task.title;
 
             // Priority badge (matching Kanban card logic)
-            let priorityHTML = '';
-            if (task.priority && task.priority !== 'normal') {
-                priorityHTML = `<span class="priority ${task.priority}">${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}</span>`;
-            }
+            const allowedPriorities = ['urgent', 'high', 'normal', 'low'];
+            const priorityValue = (task.priority && allowedPriorities.includes(task.priority.toLowerCase()))
+                ? task.priority.toLowerCase()
+                : 'normal';
+            const priorityLabel = priorityValue.charAt(0).toUpperCase() + priorityValue.slice(1);
+            const priorityHTML = `<span class="priority ${priorityValue}">${priorityLabel}</span>`;
 
             // Member badges
             let membersHTML = '';
